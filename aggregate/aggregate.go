@@ -1,0 +1,92 @@
+package aggregate
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/mrymam/limina/config"
+	"github.com/mrymam/limina/proxy"
+)
+
+const defaultTimeout = 10 * time.Second
+
+type result struct {
+	key  string
+	body []byte
+	err  error
+}
+
+// Collect は複数の upstream へ並行リクエストを送り、レスポンスを JSON に集約して返す。
+func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig) ([]byte, int, error) {
+	timeout := cfg.Timeout
+	if timeout == 0 {
+		timeout = defaultTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	results := make([]result, len(cfg.Upstreams))
+	var wg sync.WaitGroup
+
+	for i, u := range cfg.Upstreams {
+		wg.Add(1)
+		go func(idx int, au config.AggregateUpstream) {
+			defer wg.Done()
+			results[idx] = fetchOne(ctx, req, au)
+		}(i, u)
+	}
+
+	wg.Wait()
+
+	return buildResponse(results, cfg.PartialSuccess)
+}
+
+func fetchOne(ctx context.Context, req *http.Request, au config.AggregateUpstream) result {
+	outReq := req.Clone(ctx)
+	resp, err := proxy.Do(outReq, au.Upstream)
+	if err != nil {
+		return result{key: au.Key, err: fmt.Errorf("upstream %q failed: %w", au.Key, err)}
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= http.StatusBadRequest {
+		return result{
+			key: au.Key,
+			err: fmt.Errorf("upstream %q returned %d", au.Key, resp.StatusCode),
+		}
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return result{key: au.Key, err: fmt.Errorf("failed to read upstream %q response: %w", au.Key, err)}
+	}
+
+	return result{key: au.Key, body: body}
+}
+
+func buildResponse(results []result, partialSuccess bool) ([]byte, int, error) {
+	merged := make(map[string]json.RawMessage, len(results))
+
+	for _, r := range results {
+		if r.err != nil {
+			if !partialSuccess {
+				return nil, http.StatusBadGateway, r.err
+			}
+			merged[r.key] = json.RawMessage("null")
+			continue
+		}
+		merged[r.key] = json.RawMessage(r.body)
+	}
+
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return nil, http.StatusInternalServerError, fmt.Errorf("failed to marshal aggregate response: %w", err)
+	}
+
+	return out, http.StatusOK, nil
+}
