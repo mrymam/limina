@@ -1,0 +1,12 @@
+# Binary
+/bin/
+
+# Test
+coverage.out
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

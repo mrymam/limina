@@ -1,0 +1,32 @@
+version: '3'
+
+tasks:
+  build:
+    desc: ビルド
+    cmd: go build ./...
+
+  test:
+    desc: テスト実行
+    cmd: go test ./...
+
+  test:verbose:
+    desc: テスト実行（詳細出力）
+    cmd: go test -v ./...
+
+  test:cover:
+    desc: カバレッジ付きテスト実行
+    cmd: go test -coverprofile=coverage.out ./...
+
+  cover:show:
+    desc: カバレッジをブラウザで表示
+    deps: [test:cover]
+    cmd: go tool cover -html=coverage.out
+
+  lint:
+    desc: 静的解析
+    cmd: golangci-lint run ./...
+
+  tidy:
+    desc: go.mod / go.sum の整理
+    cmd: go mod tidy
+
