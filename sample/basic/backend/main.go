@@ -4,15 +4,9 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"os"
 )
 
 func main() {
-	addr := ":9001"
-	if v := os.Getenv("ADDR"); v != "" {
-		addr = v
-	}
-
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
@@ -29,8 +23,33 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]any{"id": id, "name": "Alice"})
 	})
 
-	log.Printf("backend listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"id":    1,
+			"name":  "Alice",
+			"email": "alice@example.com",
+		})
+	})
+
+	mux.HandleFunc("GET /orders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode([]map[string]any{
+			{"id": 101, "item": "Book", "price": 1200},
+			{"id": 102, "item": "Pen", "price": 300},
+		})
+	})
+
+	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode([]map[string]any{
+			{"id": 1, "message": "Welcome!", "read": false},
+			{"id": 2, "message": "Your order has shipped.", "read": true},
+		})
+	})
+
+	log.Println("backend listening on :9001")
+	if err := http.ListenAndServe(":9001", mux); err != nil {
 		log.Fatal(err)
 	}
 }
