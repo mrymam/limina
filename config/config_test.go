@@ -44,30 +44,34 @@ routes:
 		assert.Len(t, cfg.Routes, 1)
 
 		route := cfg.Routes[0]
+		require.NotNil(t, route.Aggregate)
+		require.Len(t, route.Aggregate.Upstreams, 1)
+		u := route.Aggregate.Upstreams[0].Upstream
 		assert.Equal(t, "/api/users", route.Path)
-		assert.Equal(t, "http://user-service:3000", route.Upstream.Host)
-		assert.Equal(t, "/users", route.Upstream.Path)
-		assert.Equal(t, 30*time.Second, route.Upstream.Timeout)
-		assert.Equal(t, 5*time.Second, route.Upstream.ConnectTimeout)
-		assert.Equal(t, []string{"Authorization"}, route.Upstream.Headers.Pass)
-		assert.Equal(t, map[string]string{"X-Forwarded-By": "limina"}, route.Upstream.Headers.Set)
-		assert.Equal(t, []string{"X-Internal-Token"}, route.Upstream.Headers.Remove)
+		assert.Equal(t, "http://user-service:3000", u.Host)
+		assert.Equal(t, "/users", u.Path)
+		assert.Equal(t, 30*time.Second, u.Timeout)
+		assert.Equal(t, 5*time.Second, u.ConnectTimeout)
+		assert.Equal(t, []string{"Authorization"}, u.Headers.Pass)
+		assert.Equal(t, map[string]string{"X-Forwarded-By": "limina"}, u.Headers.Set)
+		assert.Equal(t, []string{"X-Internal-Token"}, u.Headers.Remove)
+		assert.Nil(t, route.Upstream)
 	})
 
-	t.Run("port 省略時はデフォルト 8080", func(t *testing.T) {
+	t.Run("port 未設定は起動エラー", func(t *testing.T) {
 		path := writeTemp(t, `
 routes:
   - path: /api
     upstream:
       host: http://backend:3000
 `)
-		cfg, err := Load(path)
-		require.NoError(t, err)
-		assert.Equal(t, 8080, cfg.Port)
+		_, err := Load(path)
+		assert.ErrorContains(t, err, "port is required")
 	})
 
 	t.Run("aggregate ルート", func(t *testing.T) {
 		path := writeTemp(t, `
+port: 8080
 routes:
   - path: /api/dashboard
     aggregate:
@@ -108,6 +112,7 @@ routes:
 
 	t.Run("path が空", func(t *testing.T) {
 		path := writeTemp(t, `
+port: 8080
 routes:
   - upstream:
       host: http://backend:3000
@@ -118,6 +123,7 @@ routes:
 
 	t.Run("upstream も aggregate もない", func(t *testing.T) {
 		path := writeTemp(t, `
+port: 8080
 routes:
   - path: /api
 `)

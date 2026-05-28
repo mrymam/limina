@@ -87,14 +87,24 @@ func Load(path string) (*Config, error) {
 
 func (c *Config) validate() error {
 	if c.Port == 0 {
-		c.Port = 8080
+		return fmt.Errorf("port is required")
 	}
-	for i, route := range c.Routes {
+	for i := range c.Routes {
+		route := &c.Routes[i]
 		if route.Path == "" {
 			return fmt.Errorf("routes[%d]: path is required", i)
 		}
 		if route.Upstream == nil && route.Aggregate == nil {
 			return fmt.Errorf("routes[%d]: upstream or aggregate is required", i)
+		}
+		// upstream: は Aggregate（1 upstream・key 空）に正規化する
+		if route.Upstream != nil && route.Aggregate == nil {
+			route.Aggregate = &AggregateConfig{
+				Upstreams: []AggregateUpstream{
+					{Key: "", Upstream: route.Upstream},
+				},
+			}
+			route.Upstream = nil
 		}
 	}
 	return nil
