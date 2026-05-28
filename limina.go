@@ -106,7 +106,7 @@ func (g *Gateway) proxyHandler(route *router.Route) Handler {
 		final := UpstreamHandler(func(uctx *UpstreamContext) error {
 			resp, err := proxy.Do(uctx.Request, upstream)
 			if err != nil {
-				return fmt.Errorf("proxy failed: %w", err)
+				return Abort(http.StatusBadGateway, "bad gateway")
 			}
 			uctx.Response = resp
 			return nil
@@ -129,7 +129,7 @@ func (g *Gateway) aggregateHandler(route *router.Route) Handler {
 			route.Aggregate,
 		)
 		if err != nil {
-			return fmt.Errorf("aggregate failed: %w", err)
+			return Abort(status, "bad gateway")
 		}
 
 		ctx.Response.Header().Set("Content-Type", "application/json")
