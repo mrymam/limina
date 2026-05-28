@@ -1,0 +1,20 @@
+port: 8080
+
+routes:
+  - path: /api/dashboard
+    aggregate:
+      timeout: 5s
+      partial_success: true
+      upstreams:
+        - key: user
+          upstream:
+            host: http://localhost:9001
+            path: /me
+        - key: orders
+          upstream:
+            host: http://localhost:9002
+            path: /orders
+        - key: notifications
+          upstream:
+            host: http://localhost:9003
+            path: /notifications
