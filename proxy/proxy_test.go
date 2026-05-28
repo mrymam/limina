@@ -23,7 +23,7 @@ func TestDo(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/users", nil)
 	upstream := &config.UpstreamConfig{Host: backend.URL}
 
-	resp, err := Do(req, upstream)
+	resp, err := Do(req, upstream, nil)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -46,11 +46,32 @@ func TestDo_UpstreamPath(t *testing.T) {
 		Path: "/internal/users",
 	}
 
-	resp, err := Do(req, upstream)
+	resp, err := Do(req, upstream, nil)
 	require.NoError(t, err)
 	resp.Body.Close()
 
 	assert.Equal(t, "/internal/users", gotPath)
+}
+
+func TestDo_PathParamExpansion(t *testing.T) {
+	var gotPath string
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer backend.Close()
+
+	req := httptest.NewRequest(http.MethodGet, "/api/users/42", nil)
+	upstream := &config.UpstreamConfig{
+		Host: backend.URL,
+		Path: "/internal/users/{id}",
+	}
+
+	resp, err := Do(req, upstream, map[string]string{"id": "42"})
+	require.NoError(t, err)
+	resp.Body.Close()
+
+	assert.Equal(t, "/internal/users/42", gotPath)
 }
 
 func TestDo_Headers(t *testing.T) {
@@ -75,7 +96,7 @@ func TestDo_Headers(t *testing.T) {
 		},
 	}
 
-	resp, err := Do(req, upstream)
+	resp, err := Do(req, upstream, nil)
 	require.NoError(t, err)
 	resp.Body.Close()
 

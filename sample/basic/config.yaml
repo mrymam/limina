@@ -4,6 +4,7 @@ routes:
   - path: /api/users
     upstream:
       host: http://localhost:9001
+      path: /users
 
   - path: /api/users/{id}
     upstream:

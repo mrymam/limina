@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -13,7 +14,8 @@ import (
 )
 
 // Do は upstream へリクエストを転送し、レスポンスを返す。
-func Do(req *http.Request, upstream *config.UpstreamConfig) (*http.Response, error) {
+// params はパスパラメーター ({id} など) の展開に使用する。
+func Do(req *http.Request, upstream *config.UpstreamConfig, params map[string]string) (*http.Response, error) {
 	host, err := selectHost(upstream)
 	if err != nil {
 		return nil, err
@@ -28,7 +30,7 @@ func Do(req *http.Request, upstream *config.UpstreamConfig) (*http.Response, err
 	outReq.URL.Scheme = target.Scheme
 	outReq.URL.Host = target.Host
 	if upstream.Path != "" {
-		outReq.URL.Path = upstream.Path
+		outReq.URL.Path = expandPath(upstream.Path, params)
 	}
 	outReq.RequestURI = ""
 	outReq.Host = target.Host
@@ -42,6 +44,13 @@ func Do(req *http.Request, upstream *config.UpstreamConfig) (*http.Response, err
 	}
 
 	return resp, nil
+}
+
+func expandPath(path string, params map[string]string) string {
+	for k, v := range params {
+		path = strings.ReplaceAll(path, "{"+k+"}", v)
+	}
+	return path
 }
 
 func applyHeaders(req *http.Request, h *config.HeadersConfig) {
