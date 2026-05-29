@@ -32,7 +32,7 @@ func New(configPath string, opts ...Option) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to register routes: %w", err)
 	}
 
-	g := &Gateway{cfg: cfg, router: r}
+	g := &Gateway{cfg: cfg, router: r, clientFactory: defaultHTTPClientFactory}
 	for _, opt := range opts {
 		opt(g)
 	}
@@ -109,11 +109,7 @@ func (g *Gateway) proxyHandler(route *router.Route) Handler {
 		}
 
 		final := UpstreamHandler(func(uctx *UpstreamContext) error {
-			var client *http.Client
-			if g.clientFactory != nil {
-				client = g.clientFactory(uctx.Upstream)
-			}
-			resp, err := proxy.Do(uctx.Request, upstream, ctx.Params, client)
+			resp, err := proxy.Do(uctx.Request, upstream, ctx.Params, g.clientFactory(uctx.Upstream))
 			if err != nil {
 				return Abort(http.StatusBadGateway, "bad gateway")
 			}
@@ -132,12 +128,9 @@ func (g *Gateway) proxyHandler(route *router.Route) Handler {
 
 func (g *Gateway) aggregateHandler(route *router.Route) Handler {
 	return func(ctx *Context) error {
-		var clientFn func(*config.UpstreamConfig) *http.Client
-		if g.clientFactory != nil {
-			f := g.clientFactory
-			clientFn = func(u *config.UpstreamConfig) *http.Client {
-				return f(Upstream{Host: u.Host, Path: u.Path})
-			}
+		f := g.clientFactory
+		clientFn := func(u *config.UpstreamConfig) *http.Client {
+			return f(Upstream{Host: u.Host, Path: u.Path})
 		}
 		body, status, err := aggregate.Collect(
 			ctx.Request.Context(),

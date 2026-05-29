@@ -14,6 +14,8 @@ import (
 	"github.com/mrymam/limina/config"
 )
 
+func defaultClient(_ *config.UpstreamConfig) *http.Client { return &http.Client{} }
+
 func newBackend(t *testing.T, body string, status int) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +38,7 @@ func TestCollect(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/dashboard", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, defaultClient)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)
@@ -62,7 +64,7 @@ func TestCollect_PartialSuccess(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, defaultClient)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)
@@ -88,7 +90,7 @@ func TestCollect_ErrorWithoutPartialSuccess(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	_, status, err := Collect(context.Background(), req, cfg, nil, nil)
+	_, status, err := Collect(context.Background(), req, cfg, nil, defaultClient)
 
 	assert.Error(t, err)
 	assert.Equal(t, http.StatusBadGateway, status)
@@ -110,7 +112,7 @@ func TestCollect_Timeout(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, defaultClient)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)

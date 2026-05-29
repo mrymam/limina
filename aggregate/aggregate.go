@@ -51,11 +51,7 @@ func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig
 
 func fetchOne(ctx context.Context, req *http.Request, au config.AggregateUpstream, params map[string]string, clientProvider func(*config.UpstreamConfig) *http.Client) result {
 	outReq := req.Clone(ctx)
-	var client *http.Client
-	if clientProvider != nil {
-		client = clientProvider(au.Upstream)
-	}
-	resp, err := proxy.Do(outReq, au.Upstream, params, client)
+	resp, err := proxy.Do(outReq, au.Upstream, params, clientProvider(au.Upstream))
 	if err != nil {
 		return result{key: au.Key, err: fmt.Errorf("upstream %q failed: %w", au.Key, err)}
 	}

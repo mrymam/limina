@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/mrymam/limina/config"
 )
@@ -38,9 +37,6 @@ func Do(req *http.Request, upstream *config.UpstreamConfig, params map[string]st
 
 	applyHeaders(outReq, upstream.Headers)
 
-	if client == nil {
-		client = buildClient(upstream)
-	}
 	resp, err := client.Do(outReq)
 	if err != nil {
 		return nil, fmt.Errorf("failed to request upstream: %w", err)
@@ -83,18 +79,6 @@ func applyHeaders(req *http.Request, h *config.HeadersConfig) {
 	}
 }
 
-func buildClient(upstream *config.UpstreamConfig) *http.Client {
-	timeout := upstream.Timeout
-	if timeout == 0 {
-		timeout = 30 * time.Second
-	}
-	return &http.Client{
-		Timeout: timeout,
-		Transport: &http.Transport{
-			ResponseHeaderTimeout: timeout,
-		},
-	}
-}
 
 // ラウンドロビン用カウンター
 var rrCounter atomic.Uint64
