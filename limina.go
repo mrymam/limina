@@ -17,10 +17,11 @@ type Gateway struct {
 	router              *router.Router
 	handlerMiddlewares  []Middleware
 	upstreamMiddlewares []UpstreamMiddleware
+	clientFactory       HTTPClientFactory
 }
 
 // New は設定ファイルをロードして Gateway を初期化する。
-func New(configPath string) (*Gateway, error) {
+func New(configPath string, opts ...Option) (*Gateway, error) {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
@@ -31,7 +32,11 @@ func New(configPath string) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to register routes: %w", err)
 	}
 
-	return &Gateway{cfg: cfg, router: r}, nil
+	g := &Gateway{cfg: cfg, router: r}
+	for _, opt := range opts {
+		opt(g)
+	}
+	return g, nil
 }
 
 // Use は Handler Middleware を登録する。登録順に実行される。
@@ -104,7 +109,11 @@ func (g *Gateway) proxyHandler(route *router.Route) Handler {
 		}
 
 		final := UpstreamHandler(func(uctx *UpstreamContext) error {
-			resp, err := proxy.Do(uctx.Request, upstream, ctx.Params)
+			var client *http.Client
+			if g.clientFactory != nil {
+				client = g.clientFactory(uctx.Upstream)
+			}
+			resp, err := proxy.Do(uctx.Request, upstream, ctx.Params, client)
 			if err != nil {
 				return Abort(http.StatusBadGateway, "bad gateway")
 			}
@@ -123,11 +132,19 @@ func (g *Gateway) proxyHandler(route *router.Route) Handler {
 
 func (g *Gateway) aggregateHandler(route *router.Route) Handler {
 	return func(ctx *Context) error {
+		var clientFn func(*config.UpstreamConfig) *http.Client
+		if g.clientFactory != nil {
+			f := g.clientFactory
+			clientFn = func(u *config.UpstreamConfig) *http.Client {
+				return f(Upstream{Host: u.Host, Path: u.Path})
+			}
+		}
 		body, status, err := aggregate.Collect(
 			ctx.Request.Context(),
 			ctx.Request,
 			route.Aggregate,
 			ctx.Params,
+			clientFn,
 		)
 		if err != nil {
 			return Abort(status, "bad gateway")

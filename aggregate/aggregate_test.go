@@ -36,7 +36,7 @@ func TestCollect(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/dashboard", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)
@@ -62,7 +62,7 @@ func TestCollect_PartialSuccess(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)
@@ -88,7 +88,7 @@ func TestCollect_ErrorWithoutPartialSuccess(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	_, status, err := Collect(context.Background(), req, cfg, nil)
+	_, status, err := Collect(context.Background(), req, cfg, nil, nil)
 
 	assert.Error(t, err)
 	assert.Equal(t, http.StatusBadGateway, status)
@@ -110,7 +110,7 @@ func TestCollect_Timeout(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	body, status, err := Collect(context.Background(), req, cfg, nil)
+	body, status, err := Collect(context.Background(), req, cfg, nil, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)

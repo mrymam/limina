@@ -24,7 +24,8 @@ type result struct {
 // Collect は複数の upstream へ並行リクエストを送り、レスポンスを JSON に集約して返す。
 // Collect は複数の upstream へ並行リクエストを送り、レスポンスを JSON に集約して返す。
 // params はパスパラメーター ({id} など) の展開に使用する。
-func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig, params map[string]string) ([]byte, int, error) {
+// clientProvider が nil の場合はデフォルトクライアントを使用する。
+func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig, params map[string]string, clientProvider func(*config.UpstreamConfig) *http.Client) ([]byte, int, error) {
 	timeout := cfg.Timeout
 	if timeout == 0 {
 		timeout = defaultTimeout
@@ -39,7 +40,7 @@ func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig
 		wg.Add(1)
 		go func(idx int, au config.AggregateUpstream) {
 			defer wg.Done()
-			results[idx] = fetchOne(ctx, req, au, params)
+			results[idx] = fetchOne(ctx, req, au, params, clientProvider)
 		}(i, u)
 	}
 
@@ -48,9 +49,13 @@ func Collect(ctx context.Context, req *http.Request, cfg *config.AggregateConfig
 	return buildResponse(results, cfg.PartialSuccess)
 }
 
-func fetchOne(ctx context.Context, req *http.Request, au config.AggregateUpstream, params map[string]string) result {
+func fetchOne(ctx context.Context, req *http.Request, au config.AggregateUpstream, params map[string]string, clientProvider func(*config.UpstreamConfig) *http.Client) result {
 	outReq := req.Clone(ctx)
-	resp, err := proxy.Do(outReq, au.Upstream, params)
+	var client *http.Client
+	if clientProvider != nil {
+		client = clientProvider(au.Upstream)
+	}
+	resp, err := proxy.Do(outReq, au.Upstream, params, client)
 	if err != nil {
 		return result{key: au.Key, err: fmt.Errorf("upstream %q failed: %w", au.Key, err)}
 	}

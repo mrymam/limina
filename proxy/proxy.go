@@ -15,7 +15,8 @@ import (
 
 // Do は upstream へリクエストを転送し、レスポンスを返す。
 // params はパスパラメーター ({id} など) の展開に使用する。
-func Do(req *http.Request, upstream *config.UpstreamConfig, params map[string]string) (*http.Response, error) {
+// client が nil の場合は upstream の設定からデフォルトクライアントを生成する。
+func Do(req *http.Request, upstream *config.UpstreamConfig, params map[string]string, client *http.Client) (*http.Response, error) {
 	host, err := selectHost(upstream)
 	if err != nil {
 		return nil, err
@@ -37,7 +38,9 @@ func Do(req *http.Request, upstream *config.UpstreamConfig, params map[string]st
 
 	applyHeaders(outReq, upstream.Headers)
 
-	client := buildClient(upstream)
+	if client == nil {
+		client = buildClient(upstream)
+	}
 	resp, err := client.Do(outReq)
 	if err != nil {
 		return nil, fmt.Errorf("failed to request upstream: %w", err)
